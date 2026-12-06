@@ -3,15 +3,18 @@ import { computed, ref, watch } from "vue";
 import { useDeckStore } from "@stores/deck.js";
 import { useGameStore } from "@stores/game.js";
 import { useHistoryStore } from "@stores/history.js";
+import { useScoreStore, type ScoringMode } from "@stores/score.js";
 import { buildShareUrl, parseSeedFromSearch } from "@src/utils/shuffle.js";
 import DefaultCardFaces from "@template/card-faces/default-card-faces.vue";
 import NewGameButton from "@global/new-game-button.vue";
 import BaseModal from "@global/base-modal.vue";
+import ScoreDisplay from "@global/score-display.vue";
 import UndoButton from "@global/undo-button.vue";
 
 const deckStore = useDeckStore();
 const gameStore = useGameStore();
 const historyStore = useHistoryStore();
+const scoreStore = useScoreStore();
 
 const appUpdated = computed(() => gameStore.appUpdated);
 const currentSeed = computed(() => deckStore.seed ?? undefined);
@@ -45,11 +48,19 @@ function clearSeedFromUrl() {
 }
 
 const cardsDrawn = ref(deckStore.cardsDrawn);
+const scoringMode = ref<ScoringMode>(scoreStore.mode);
 
 watch(
   () => deckStore.cardsDrawn,
   (value) => {
     cardsDrawn.value = value;
+  },
+);
+
+watch(
+  () => scoreStore.mode,
+  (value) => {
+    scoringMode.value = value;
   },
 );
 
@@ -64,6 +75,25 @@ watch(cardsDrawn, (value, oldValue) => {
       gameStore.setCardsDrawn(value);
     } else {
       cardsDrawn.value = deckStore.cardsDrawn;
+    }
+  }
+});
+
+const SCORING_MODE_LABELS: Record<ScoringMode, string> = {
+  none: "None",
+  classic: "Classic",
+  vegas: "Vegas",
+};
+
+watch(scoringMode, (value, oldValue) => {
+  if (value !== scoreStore.mode) {
+    const confirmed = globalThis.confirm(
+      `Changing scoring from ${SCORING_MODE_LABELS[oldValue]} to ${SCORING_MODE_LABELS[value]} will deal a new game. Are you sure?`,
+    );
+    if (confirmed) {
+      gameStore.setScoringMode(value);
+    } else {
+      scoringMode.value = scoreStore.mode;
     }
   }
 });
@@ -120,17 +150,35 @@ watch(cardsDrawn, (value, oldValue) => {
       <form method="dialog">
         <h1>Options</h1>
         <p>Options save automatically</p>
-        <label for="cardsDrawn">Number of cards drawn at a time: </label>
-        <select id="cardsDrawn" v-model="cardsDrawn" name="cardsDrawn">
-          <option :value="1">One</option>
-          <option :value="3">Three</option>
-        </select>
+        <div class="option-row">
+          <label for="cardsDrawn">Number of cards drawn at a time: </label>
+          <select id="cardsDrawn" v-model="cardsDrawn" name="cardsDrawn">
+            <option :value="1">One</option>
+            <option :value="3">Three</option>
+          </select>
+        </div>
+        <div class="option-row">
+          <label for="scoringMode">Scoring mode: </label>
+          <select id="scoringMode" v-model="scoringMode" name="scoringMode">
+            <option value="none">None</option>
+            <option value="classic">Classic</option>
+            <option value="vegas">Vegas</option>
+          </select>
+        </div>
         <div>
           <button>Close Options</button>
         </div>
       </form>
     </base-modal>
     <undo-button :disabled="!historyStore.canUndo" @undo="undoLastMove" />
+    <score-display
+      :show-score="scoreStore.showScore"
+      :score="scoreStore.score"
+      :formatted-score="scoreStore.formattedScore"
+      :moves="scoreStore.moves"
+      :best-score="scoreStore.bestScore"
+      :formatted-best-score="scoreStore.formattedBestScore"
+    />
     <base-modal v-if="invitedSeed !== null" default-open @close="clearSeedFromUrl">
       <template #activator>
         <span><!-- Intentionally left blank --></span>
@@ -166,6 +214,10 @@ a:active {
   width: 100%;
   box-sizing: border-box;
   padding: 5px;
+}
+
+.option-row {
+  margin-bottom: 0.75rem;
 }
 </style>
 <style>

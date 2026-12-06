@@ -7,6 +7,7 @@ import { useDeckStore } from "@stores/deck.js";
 import { useFlopStore } from "@stores/flop.js";
 import { useGameStore } from "@stores/game.js";
 import { usePlayStore } from "@stores/play.js";
+import { useScoreStore } from "@stores/score.js";
 import { CardFlopAction } from "@class/Actions.js";
 import { DeckSelection } from "@class/Selections.js";
 
@@ -41,6 +42,7 @@ describe("HeaderArea browser integration", () => {
       flopStore: useFlopStore(pinia),
       gameStore: useGameStore(pinia),
       playStore: usePlayStore(pinia),
+      scoreStore: useScoreStore(pinia),
     };
   }
 
@@ -188,5 +190,49 @@ describe("HeaderArea browser integration", () => {
       expect(flopStore.flop).toHaveLength(0);
       expect(undoBtn!.disabled).toBe(true);
     });
+  });
+
+  it("displays Score/Moves, hides score in None mode, and prompts confirmation on mode switch", async () => {
+    const { deckStore, gameStore, scoreStore } = mountHeader();
+
+    await gameStore.newGame(11111n);
+    const initialSeed = deckStore.seed;
+
+    expect(hostEl.textContent).toContain("Score:");
+    expect(hostEl.textContent).toContain("Moves:");
+
+    const select = hostEl.querySelector("#scoringMode") as HTMLSelectElement;
+    expect(select).not.toBeNull();
+
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
+    select.value = "vegas";
+    select.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => {
+      expect(confirmSpy).toHaveBeenCalledWith(
+        "Changing scoring from Classic to Vegas will deal a new game. Are you sure?",
+      );
+    });
+    expect(scoreStore.mode).toBe("classic");
+    expect(deckStore.seed).toBe(initialSeed);
+
+    confirmSpy.mockReturnValueOnce(true);
+    select.value = "vegas";
+    select.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => {
+      expect(scoreStore.mode).toBe("vegas");
+      expect(hostEl.textContent).toContain("-$52");
+      expect(deckStore.seed).not.toBe(initialSeed);
+    });
+
+    confirmSpy.mockReturnValueOnce(true);
+    select.value = "none";
+    select.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => {
+      expect(scoreStore.mode).toBe("none");
+      expect(hostEl.textContent).not.toContain("Score:");
+      expect(hostEl.textContent).toContain("Moves:");
+    });
+
+    confirmSpy.mockRestore();
   });
 });

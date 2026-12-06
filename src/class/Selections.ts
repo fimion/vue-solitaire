@@ -74,15 +74,21 @@ class FlopSelection extends BaseSelection {
 }
 
 class PlaySelection extends BaseSelection {
+  readonly stack: number;
+
   constructor(stack: number, cards: Card[]) {
     super(cards);
+    this.stack = stack;
     this.cleanUp = (c) => usePlayStore().spliceCards(stack, c);
   }
 }
 
 class FinalSelection extends BaseSelection {
+  readonly suit: string;
+
   constructor(suit: string, card: Card) {
     super([card]);
+    this.suit = suit;
     this.cleanUp = () => useFinalStore().popCard(suit);
   }
 }

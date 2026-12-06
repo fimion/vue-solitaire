@@ -47,8 +47,11 @@ export class DeckResetAction extends BaseAction {
 }
 
 export class PlayStackAction extends BaseAction {
+  readonly stack: number;
+
   constructor(stack: number, target: Card | EmptyCard | null) {
     super((cards) => usePlayStore().concatCards(stack, cards));
+    this.stack = stack;
     this.target = target;
   }
   validate(selection: BaseSelection) {

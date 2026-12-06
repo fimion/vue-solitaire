@@ -38,6 +38,9 @@ export const useFinalStore = defineStore("final", {
     popCard(suit: Suit) {
       this.stacks[suit].pop();
     },
+    takeTopCard(suit: Suit): Card | undefined {
+      return this.stacks[suit].pop();
+    },
     newGame() {
       CARD_SUITS.forEach((suit) => {
         this.stacks[suit] = [];

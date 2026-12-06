@@ -2,13 +2,16 @@
 import { computed, ref, watch } from "vue";
 import { useDeckStore } from "@stores/deck.js";
 import { useGameStore } from "@stores/game.js";
+import { useHistoryStore } from "@stores/history.js";
 import { buildShareUrl, parseSeedFromSearch } from "@src/utils/shuffle.js";
 import DefaultCardFaces from "@template/card-faces/default-card-faces.vue";
 import NewGameButton from "@global/new-game-button.vue";
 import BaseModal from "@global/base-modal.vue";
+import UndoButton from "@global/undo-button.vue";
 
 const deckStore = useDeckStore();
 const gameStore = useGameStore();
+const historyStore = useHistoryStore();
 
 const appUpdated = computed(() => gameStore.appUpdated);
 const currentSeed = computed(() => deckStore.seed ?? undefined);
@@ -24,6 +27,10 @@ async function copyShareLink() {
 
 function resetCopied() {
   copied.value = false;
+}
+
+function undoLastMove() {
+  gameStore.undo();
 }
 
 const invitedSeed = ref<bigint | null>(parseSeedFromSearch(globalThis.location?.search ?? ""));
@@ -123,6 +130,7 @@ watch(cardsDrawn, (value, oldValue) => {
         </div>
       </form>
     </base-modal>
+    <undo-button :disabled="!historyStore.canUndo" @undo="undoLastMove" />
     <base-modal v-if="invitedSeed !== null" default-open @close="clearSeedFromUrl">
       <template #activator>
         <span><!-- Intentionally left blank --></span>

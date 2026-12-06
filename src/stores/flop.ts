@@ -48,6 +48,38 @@ export const useFlopStore = defineStore("flop", {
         this.cards.pop();
       }
     },
+    pushCard(card: Card, toFlopArray: boolean) {
+      card.faceUp = true;
+      if (toFlopArray) {
+        this.flop.push(card);
+      } else {
+        this.cards.push(card);
+      }
+    },
+    undoFlop(count: number, previousFlopCount: number): Card[] {
+      const restoredToDeck = this.flop.splice(
+        Math.max(0, this.flop.length - count),
+        count,
+      );
+      restoredToDeck.reverse();
+      if (previousFlopCount > 0) {
+        const splitIndex = Math.max(0, this.cards.length - previousFlopCount);
+        this.flop = this.cards.slice(splitIndex);
+        this.cards = this.cards.slice(0, splitIndex);
+      } else {
+        this.flop = [];
+      }
+      return restoredToDeck;
+    },
+    restoreFromDeckReset(cards: Card[], previousFlopCount: number) {
+      const restored = [...cards].reverse().map((card) => {
+        card.faceUp = true;
+        return card;
+      });
+      const splitIndex = Math.max(0, restored.length - previousFlopCount);
+      this.cards = restored.slice(0, splitIndex);
+      this.flop = restored.slice(splitIndex);
+    },
     newGame() {
       this.resetDeck();
     },

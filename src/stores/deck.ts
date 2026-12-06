@@ -46,6 +46,20 @@ export const useDeckStore = defineStore("deck", {
     popFlop(cards: Card[]) {
       cards.forEach(() => this.cards.pop());
     },
+    pushCardsFaceDown(cards: Card[]) {
+      const faceDownCards = cards.map((card) => {
+        card.faceUp = false;
+        return card;
+      });
+      this.cards = this.cards.concat(faceDownCards);
+    },
+    spliceFromEnd(count: number): Card[] {
+      if (count <= 0) return [];
+      const start = Math.max(0, this.cards.length - count);
+      const removed = this.cards.slice(start);
+      this.cards = this.cards.slice(0, start);
+      return removed;
+    },
     async resetDeck(cards: Card[]) {
       const deck = [...cards].reverse().map((e) => {
         e.faceUp = false;

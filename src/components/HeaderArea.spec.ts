@@ -4,7 +4,11 @@ import { createPinia, setActivePinia } from "pinia";
 import addGlobalComponents from "@global/index.js";
 import HeaderArea from "./HeaderArea.vue";
 import { useDeckStore } from "@stores/deck.js";
+import { useFlopStore } from "@stores/flop.js";
+import { useGameStore } from "@stores/game.js";
 import { usePlayStore } from "@stores/play.js";
+import { CardFlopAction } from "@class/Actions.js";
+import { DeckSelection } from "@class/Selections.js";
 
 describe("HeaderArea browser integration", () => {
   let hostEl: HTMLElement;
@@ -34,6 +38,8 @@ describe("HeaderArea browser integration", () => {
     app.mount(hostEl);
     return {
       deckStore: useDeckStore(pinia),
+      flopStore: useFlopStore(pinia),
+      gameStore: useGameStore(pinia),
       playStore: usePlayStore(pinia),
     };
   }
@@ -141,5 +147,46 @@ describe("HeaderArea browser integration", () => {
     });
 
     writeTextSpy.mockRestore();
+  });
+
+  it("enables the Undo button after a move and undoes via click or Ctrl/Cmd+Z", async () => {
+    const { deckStore, flopStore, gameStore } = mountHeader();
+
+    await gameStore.newGame(98765n);
+    const initialDeckCount = deckStore.cards.length;
+
+    const undoBtn = Array.from(hostEl.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "Undo",
+    );
+    expect(undoBtn).toBeDefined();
+    expect(undoBtn!.disabled).toBe(true);
+
+    // Perform two draws
+    gameStore.selectCards(new DeckSelection(deckStore.nextFlop));
+    await gameStore.moveCards(new CardFlopAction());
+    gameStore.selectCards(new DeckSelection(deckStore.nextFlop));
+    await gameStore.moveCards(new CardFlopAction());
+
+    await vi.waitFor(() => {
+      expect(undoBtn!.disabled).toBe(false);
+    });
+
+    // Undo #1 via button click
+    undoBtn!.click();
+    await vi.waitFor(() => {
+      expect(deckStore.cards.length).toBe(
+        initialDeckCount - deckStore.cardsDrawn,
+      );
+    });
+
+    // Undo #2 via Ctrl+Z shortcut
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }),
+    );
+    await vi.waitFor(() => {
+      expect(deckStore.cards.length).toBe(initialDeckCount);
+      expect(flopStore.flop).toHaveLength(0);
+      expect(undoBtn!.disabled).toBe(true);
+    });
   });
 });

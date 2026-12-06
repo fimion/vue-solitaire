@@ -25,12 +25,42 @@ export const usePlayStore = defineStore("play", {
     },
     spliceCards(stackIndex: number, cards: Card[]) {
       const stack = this.stacks[stackIndex];
-      const index = stack.indexOf(cards[0]);
+      const firstCard = cards[0];
+      if (!stack || !firstCard) return;
+      const index = stack.findIndex((c) => c.card === firstCard.card);
+      if (index === -1) return;
       this.stacks[stackIndex] = stack.slice(0, index);
       const top = this.stacks[stackIndex];
       if (top.length && !top[top.length - 1].faceUp) {
         top[top.length - 1].faceUp = true;
       }
+    },
+    willFlipOnSplice(stackIndex: number, cards: Card[]): boolean {
+      const stack = this.stacks[stackIndex];
+      const firstCard = cards[0];
+      if (!stack || !firstCard) return false;
+      const index = stack.findIndex((c) => c.card === firstCard.card);
+      if (index <= 0) return false;
+      const exposedCard = stack[index - 1];
+      return Boolean(exposedCard && !exposedCard.faceUp);
+    },
+    popCards(stackIndex: number, count: number): Card[] {
+      const stack = this.stacks[stackIndex];
+      if (!stack || count <= 0) return [];
+      const splitIndex = Math.max(0, stack.length - count);
+      const removed = stack.slice(splitIndex);
+      this.stacks[stackIndex] = stack.slice(0, splitIndex);
+      return removed;
+    },
+    restoreCards(stackIndex: number, cards: Card[], unflipTopCard: boolean) {
+      const current = this.stacks[stackIndex] ?? [];
+      if (unflipTopCard && current.length > 0) {
+        const top = current[current.length - 1];
+        if (top) {
+          top.faceUp = false;
+        }
+      }
+      this.stacks[stackIndex] = current.concat(cards);
     },
     async initPlayArea() {
       const deckStore = useDeckStore();

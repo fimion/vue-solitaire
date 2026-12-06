@@ -61,6 +61,10 @@ const props = defineProps({
     type: Boolean,
     required: true,
   },
+  draggable: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const {
@@ -85,6 +89,7 @@ const color = computed(() => (SUIT_RED.has(suit.value as string) ? "red" : "blac
   <button
       class="card"
       v-bind="$attrs"
+      :draggable="props.draggable && Boolean(faceUp)"
       :class="{ 'face-up': faceUp, 'face-down': !faceUp, selected: isSelected }"
       :aria-label="faceUp ? <string>name : 'Face down card'"
   >
@@ -180,6 +185,14 @@ const color = computed(() => (SUIT_RED.has(suit.value as string) ? "red" : "blac
   .card {
     max-height: 150px;
   }
+}
+
+.card[draggable="true"] {
+  cursor: grab;
+}
+
+.card[draggable="true"]:active {
+  cursor: grabbing;
 }
 
 .card[disabled] {

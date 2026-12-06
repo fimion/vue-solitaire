@@ -8,6 +8,7 @@ import { ClearSelectionAction, FinalStackAction } from "@class/Actions.js";
 import EmptyCard from "@class/EmptyCard.js";
 import { useSelection } from "./_common.js";
 import Card from "@class/Card.ts";
+import { startCardDrag } from "@src/utils/dnd.js";
 
 const flopStore = useFlopStore();
 const finalStore = useFinalStore();
@@ -55,6 +56,19 @@ function dblClickHandler(card) {
 function isSelected(card: Card) {
   return checkIsSelected(card);
 }
+
+function dragStartHandler(event: DragEvent, card: Card) {
+  if (!isTopCard(card)) {
+    event.preventDefault();
+    return;
+  }
+  selectCards(new FlopSelection(card));
+  startCardDrag(event, card.card);
+}
+
+function dragEndHandler() {
+  gameStore.selectCards(null);
+}
 </script>
 
 <template>
@@ -64,8 +78,11 @@ function isSelected(card: Card) {
       :key="topCard.card"
       :card="topCard"
       :is-selected="isSelected(topCard)"
+      :draggable="true"
       @dblclick="dblClickHandler(topCard)"
       @click="clickHandler(topCard)"
+      @dragstart="dragStartHandler($event, topCard)"
+      @dragend="dragEndHandler"
     />
   </card-stack>
   <div v-else class="card-flop">
@@ -73,10 +90,13 @@ function isSelected(card: Card) {
         v-for="card in flop"
         :key="card.card"
         :disabled="!isTopCard(card)"
+        :draggable="isTopCard(card)"
         :card="card"
         :is-selected="isSelected(card)"
         @dblclick="dblClickHandler(card)"
         @click="clickHandler(card)"
+        @dragstart="dragStartHandler($event, card)"
+        @dragend="dragEndHandler"
     />
   </div>
 

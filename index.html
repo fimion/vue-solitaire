@@ -17,6 +17,7 @@
         --color-card-border: var(--color-black);
         --color-selected: rgba(100,100,255,0.25);
         --color-selected-border: rgb(0,0,75);
+        --drop-target-outline: 3px dashed var(--color-focus);
         --color-btn:#ccc;
         --color-btn-border:#bbb;
         --grid-gap:2px;
@@ -79,6 +80,12 @@
         *{
           --grid-gap:10px;
         }
+      }
+
+      .drop-target {
+        outline: var(--drop-target-outline);
+        outline-offset: 2px;
+        border-radius: 0.5rem;
       }
     </style>
   </head>

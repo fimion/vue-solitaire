@@ -35,14 +35,15 @@ export const useGameStore = defineStore("game", {
       this.currentSelection = selection;
     },
     async moveCards(Action: BaseAction) {
-      if (this.currentSelection) {
-        if (Action.validate(this.currentSelection)) {
-          const undoCommand = captureUndoCommand(this.currentSelection, Action);
+      const selection = this.currentSelection;
+      if (selection) {
+        if (Action.validate(selection)) {
+          const undoCommand = captureUndoCommand(selection, Action);
           if (Action.action) {
-            await Action.action(this.currentSelection.cards);
+            await Action.action(selection.cards);
           }
-          if (this.currentSelection?.cleanUp) {
-            await this.currentSelection.cleanUp(this.currentSelection.cards);
+          if (selection.cleanUp) {
+            await selection.cleanUp(selection.cards);
           }
           if (undoCommand) {
             const scoreStore = useScoreStore();

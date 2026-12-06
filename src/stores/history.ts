@@ -24,6 +24,12 @@ import { useDeckStore } from "./deck.js";
 import { useFinalStore } from "./final.js";
 import { useFlopStore } from "./flop.js";
 import { usePlayStore } from "./play.js";
+import {
+  CLASSIC_SCORE_RULES,
+  VEGAS_SCORE_RULES,
+  useScoreStore,
+  type ScoringMode,
+} from "./score.js";
 
 export type CardSource =
   | { zone: "flop"; fromFlopArray: boolean }
@@ -37,23 +43,78 @@ export type CardTarget =
 export interface DeckToFlopCommand extends UndoCommand<"deck-to-flop"> {
   count: number;
   previousFlopCount: number;
+  scoreDelta?: number;
 }
 
 export interface DeckResetCommand extends UndoCommand<"deck-reset"> {
   count: number;
   previousFlopCount: number;
+  scoreDelta?: number;
 }
 
 export interface MoveCardsCommand extends UndoCommand<"move-cards"> {
   from: CardSource;
   to: CardTarget;
   count: number;
+  scoreDelta?: number;
 }
 
 export type SolitaireUndoCommand =
   | DeckToFlopCommand
   | DeckResetCommand
   | MoveCardsCommand;
+
+/**
+ * Calculates the raw point delta for a move command under the active scoring mode.
+ */
+export function calculateMovePoints(
+  command: SolitaireUndoCommand,
+  mode: ScoringMode = "classic",
+): number {
+  if (mode === "none") {
+    return 0;
+  }
+
+  if (mode === "vegas") {
+    if (command.type !== "move-cards") {
+      return 0;
+    }
+    if (command.from.zone === "flop" && command.to.zone === "final") {
+      return VEGAS_SCORE_RULES.flopToFinal;
+    }
+    if (command.from.zone === "play" && command.to.zone === "final") {
+      return VEGAS_SCORE_RULES.playToFinal;
+    }
+    if (command.from.zone === "final" && command.to.zone === "play") {
+      return VEGAS_SCORE_RULES.finalToPlay;
+    }
+    return 0;
+  }
+
+  if (command.type === "deck-to-flop") {
+    return 0;
+  }
+  if (command.type === "deck-reset") {
+    return CLASSIC_SCORE_RULES.deckReset;
+  }
+
+  let points = 0;
+  if (command.from.zone === "flop" && command.to.zone === "play") {
+    points += CLASSIC_SCORE_RULES.flopToPlay;
+  } else if (command.from.zone === "flop" && command.to.zone === "final") {
+    points += CLASSIC_SCORE_RULES.flopToFinal;
+  } else if (command.from.zone === "play" && command.to.zone === "final") {
+    points += CLASSIC_SCORE_RULES.playToFinal;
+  } else if (command.from.zone === "final" && command.to.zone === "play") {
+    points += CLASSIC_SCORE_RULES.finalToPlay;
+  }
+
+  if (command.from.zone === "play" && command.from.flippedCard) {
+    points += CLASSIC_SCORE_RULES.turnOverPlayCard;
+  }
+
+  return points;
+}
 
 /**
  * Captures the minimal serializable delta for a validated move
@@ -137,21 +198,23 @@ export function captureUndoCommand(
 }
 
 const undoHandlers: UndoHandlers<SolitaireUndoCommand> = {
-  "deck-to-flop": ({ count, previousFlopCount }) => {
+  "deck-to-flop": ({ count, previousFlopCount, scoreDelta }) => {
     const deckStore = useDeckStore();
     const flopStore = useFlopStore();
     const restored = flopStore.undoFlop(count, previousFlopCount);
     deckStore.pushCardsFaceDown(restored);
+    useScoreStore().revertDelta(scoreDelta ?? 0, { countMove: true });
   },
 
-  "deck-reset": ({ count, previousFlopCount }) => {
+  "deck-reset": ({ count, previousFlopCount, scoreDelta }) => {
     const deckStore = useDeckStore();
     const flopStore = useFlopStore();
     const restored = deckStore.spliceFromEnd(count);
     flopStore.restoreFromDeckReset(restored, previousFlopCount);
+    useScoreStore().revertDelta(scoreDelta ?? 0, { countMove: true });
   },
 
-  "move-cards": ({ from, to, count }) => {
+  "move-cards": ({ from, to, count, scoreDelta }) => {
     const playStore = usePlayStore();
     const finalStore = useFinalStore();
     const flopStore = useFlopStore();
@@ -183,6 +246,8 @@ const undoHandlers: UndoHandlers<SolitaireUndoCommand> = {
         finalStore.pushCard(from.suit, card);
       }
     }
+
+    useScoreStore().revertDelta(scoreDelta ?? 0, { countMove: true });
   },
 };
 

@@ -6,6 +6,7 @@ const CardHolder = defineVaporAsyncComponent(()=>import("./card-holder.vue"));
 const CardStack = defineVaporAsyncComponent(()=>import("./card-stack.vue"));
 const NewGameButton = defineVaporAsyncComponent(()=>import("./new-game-button.vue"));
 const PlayingCard = defineVaporAsyncComponent(()=>import("./playing-card.vue"));
+const ScoreDisplay = defineVaporAsyncComponent(()=>import("./score-display.vue"));
 const UndoButton = defineVaporAsyncComponent(()=>import("./undo-button.vue"));
 const VerticalSpread = defineVaporAsyncComponent(()=>import("./vertical-spread.vue"));
 
@@ -16,6 +17,7 @@ const globalComponents = {
   CardStack,
   NewGameButton,
   PlayingCard,
+  ScoreDisplay,
   UndoButton,
   VerticalSpread,
 };

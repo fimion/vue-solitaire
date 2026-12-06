@@ -2,8 +2,13 @@ import { defineStore } from "pinia";
 import { useDeckStore } from "./deck.js";
 import { useFlopStore } from "./flop.js";
 import { useFinalStore } from "./final.js";
-import { captureUndoCommand, useHistoryStore } from "./history.js";
+import {
+  calculateMovePoints,
+  captureUndoCommand,
+  useHistoryStore,
+} from "./history.js";
 import { usePlayStore } from "./play.js";
+import { useScoreStore, type ScoringMode } from "./score.js";
 import type { BaseAction } from "@class/Actions.ts";
 import type { BaseSelection } from "@class/Selections.ts";
 import type { Seed } from "@src/utils/shuffle.js";
@@ -40,6 +45,11 @@ export const useGameStore = defineStore("game", {
             await this.currentSelection.cleanUp(this.currentSelection.cards);
           }
           if (undoCommand) {
+            const scoreStore = useScoreStore();
+            const points = calculateMovePoints(undoCommand, scoreStore.mode);
+            undoCommand.scoreDelta = scoreStore.applyDelta(points, {
+              countMove: true,
+            });
             useHistoryStore().push(undoCommand);
           }
         }
@@ -60,8 +70,10 @@ export const useGameStore = defineStore("game", {
       const finalStore = useFinalStore();
       const playStore = usePlayStore();
       const historyStore = useHistoryStore();
+      const scoreStore = useScoreStore();
 
       historyStore.clear();
+      scoreStore.reset();
       finalStore.newGame();
       playStore.newGame();
       flopStore.newGame();
@@ -75,6 +87,11 @@ export const useGameStore = defineStore("game", {
     setCardsDrawn(value: number) {
       const deckStore = useDeckStore();
       deckStore.cardsDrawn = value;
+      return this.newGame();
+    },
+    setScoringMode(mode: ScoringMode) {
+      const scoreStore = useScoreStore();
+      scoreStore.setMode(mode);
       return this.newGame();
     },
   },

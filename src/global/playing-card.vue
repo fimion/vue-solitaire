@@ -61,6 +61,7 @@ const props = defineProps({
     type: Boolean,
     required: true,
   },
+  /** Enables pointer dragging (grab cursor + touch handling). Does not set the HTML draggable attribute. */
   draggable: {
     type: Boolean,
     default: false,
@@ -89,8 +90,12 @@ const color = computed(() => (SUIT_RED.has(suit.value as string) ? "red" : "blac
   <button
       class="card"
       v-bind="$attrs"
-      :draggable="props.draggable && Boolean(faceUp)"
-      :class="{ 'face-up': faceUp, 'face-down': !faceUp, selected: isSelected }"
+      :class="{
+        'face-up': faceUp,
+        'face-down': !faceUp,
+        selected: isSelected,
+        draggable: props.draggable && Boolean(faceUp),
+      }"
       :aria-label="faceUp ? <string>name : 'Face down card'"
   >
     <base-svg>
@@ -187,11 +192,17 @@ const color = computed(() => (SUIT_RED.has(suit.value as string) ? "red" : "blac
   }
 }
 
-.card[draggable="true"] {
+.card.draggable {
   cursor: grab;
+  /* Pointer drags must survive touch gestures: without this the browser
+     claims the pointer for page scrolling and cancels the drag. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
-.card[draggable="true"]:active {
+.card.draggable:active {
   cursor: grabbing;
 }
 

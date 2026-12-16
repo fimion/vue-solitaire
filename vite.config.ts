@@ -30,7 +30,9 @@ export default defineConfig({
   test: {
     browser: {
       enabled: true,
-      provider: playwright(),
+      provider: playwright({
+        contextOptions: { viewport: { width: 1024, height: 640 } },
+      }),
       headless: true,
       instances: [{ browser: "chromium" }],
     },

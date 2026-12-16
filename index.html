@@ -87,6 +87,13 @@
         outline-offset: 2px;
         border-radius: 0.5rem;
       }
+
+      /* Grabbing cursor while a pointer drag is in flight (the drag controller
+         toggles this class on the root element). */
+      .dnd-dragging,
+      .dnd-dragging * {
+        cursor: grabbing !important;
+      }
     </style>
   </head>
   <body>

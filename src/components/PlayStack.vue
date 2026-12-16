@@ -12,7 +12,7 @@ import {BaseSelection, PlaySelection} from "@class/Selections.js";
 import EmptyCard from "@class/EmptyCard.js";
 import { useSelection } from "./_common.js";
 import Card from "@class/Card.ts";
-import { startCardDrag } from "@src/utils/dnd.js";
+import { startPointerDrag } from "@src/utils/dnd.js";
 import { useDropTarget } from "@src/utils/useDropTarget.js";
 
 const props = defineProps({
@@ -90,7 +90,7 @@ function getDropAction() {
   return new PlayStackAction(props.stack, bottomCard.value ?? new EmptyCard());
 }
 
-const { isDropTarget, onDragOver, onDragLeave, onDrop } = useDropTarget({
+const { isDropTarget, dropZoneRef } = useDropTarget({
   canDrop: () =>
     Boolean(
       currentSelection.value && getDropAction().validate(currentSelection.value),
@@ -98,28 +98,25 @@ const { isDropTarget, onDragOver, onDragLeave, onDrop } = useDropTarget({
   onDrop: () => gameStore.moveCards(getDropAction()),
 });
 
-function dragStartHandler(event: DragEvent, card: Card) {
+function pointerDownHandler(event: PointerEvent, card: Card) {
   if (!card.faceUp) {
-    event.preventDefault();
     return;
   }
   const index = cards.value.findIndex((c) => c.card === card.card);
   if (index === -1) {
-    event.preventDefault();
     return;
   }
   const draggedCards = cards.value.slice(index);
-  selectCards(new PlaySelection(props.stack, draggedCards));
-  startCardDrag(event, card.card, draggedCards.length);
-}
-
-function dragEndHandler() {
-  gameStore.selectCards(null);
+  startPointerDrag(event, {
+    stackSize: draggedCards.length,
+    onStart: () => selectCards(new PlaySelection(props.stack, draggedCards)),
+    onEnd: () => gameStore.selectCards(null),
+  });
 }
 </script>
 
 <template>
-  <div @dragover="onDragOver" @dragleave="onDragLeave" @drop="onDrop">
+  <div :ref="dropZoneRef">
     <card-holder
       v-if="cards.length === 0"
       :class="{ 'drop-target': isDropTarget }"
@@ -138,8 +135,7 @@ function dragEndHandler() {
         :draggable="card.faceUp"
         @click="clickHandler(card)"
         @dblclick="dblClickHandler(card)"
-        @dragstart="dragStartHandler($event, card)"
-        @dragend="dragEndHandler"
+        @pointerdown="pointerDownHandler($event, card)"
       />
     </vertical-spread>
   </div>

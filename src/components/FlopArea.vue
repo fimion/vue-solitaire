@@ -8,7 +8,7 @@ import { ClearSelectionAction, FinalStackAction } from "@class/Actions.js";
 import EmptyCard from "@class/EmptyCard.js";
 import { useSelection } from "./_common.js";
 import Card from "@class/Card.ts";
-import { startCardDrag } from "@src/utils/dnd.js";
+import { startPointerDrag } from "@src/utils/dnd.js";
 
 const flopStore = useFlopStore();
 const finalStore = useFinalStore();
@@ -16,9 +16,16 @@ const gameStore = useGameStore();
 const { isSelected: checkIsSelected, currentSelection } = useSelection();
 
 const flop = computed(() => flopStore.flop);
-const topCard = computed(() => flopStore.topCard as Card);
+const topCard = computed(() => flopStore.topCard);
 
-const isNotEmpty = computed(() => !(topCard.value instanceof EmptyCard));
+const visibleCards = computed<Card[]>(() => {
+  if (flop.value.length > 0) {
+    return flop.value;
+  }
+  return topCard.value instanceof EmptyCard || topCard.value.isEmpty
+    ? []
+    : [topCard.value as Card];
+});
 
 function moveCards(action) {
   gameStore.moveCards(action);
@@ -28,8 +35,12 @@ function selectCards(selection) {
   gameStore.selectCards(selection);
 }
 
-function isTopCard(card) {
-  return card.card === topCard.value.card;
+function isTopCard(card: Card) {
+  return (
+    !(topCard.value instanceof EmptyCard) &&
+    !topCard.value.isEmpty &&
+    card.card === (topCard.value as Card).card
+  );
 }
 
 function getFinalStackTopCard(suit: string) {
@@ -57,56 +68,34 @@ function isSelected(card: Card) {
   return checkIsSelected(card);
 }
 
-function dragStartHandler(event: DragEvent, card: Card) {
+function pointerDownHandler(event: PointerEvent, card: Card) {
   if (!isTopCard(card)) {
-    event.preventDefault();
     return;
   }
-  selectCards(new FlopSelection(card));
-  startCardDrag(event, card.card);
-}
-
-function dragEndHandler() {
-  gameStore.selectCards(null);
+  startPointerDrag(event, {
+    stackSize: 1,
+    onStart: () => selectCards(new FlopSelection(card)),
+    onEnd: () => gameStore.selectCards(null),
+  });
 }
 </script>
 
 <template>
-  <card-stack v-if="flop.length === 0" class="card-stack">
+  <div class="card-flop">
     <playing-card
-      v-if="isNotEmpty"
-      :key="topCard.card"
-      :card="topCard"
-      :is-selected="isSelected(topCard)"
-      :draggable="true"
-      @dblclick="dblClickHandler(topCard)"
-      @click="clickHandler(topCard)"
-      @dragstart="dragStartHandler($event, topCard)"
-      @dragend="dragEndHandler"
-    />
-  </card-stack>
-  <div v-else class="card-flop">
-    <playing-card
-        v-for="card in flop"
-        :key="card.card"
-        :disabled="!isTopCard(card)"
-        :draggable="isTopCard(card)"
-        :card="card"
-        :is-selected="isSelected(card)"
-        @dblclick="dblClickHandler(card)"
-        @click="clickHandler(card)"
-        @dragstart="dragStartHandler($event, card)"
-        @dragend="dragEndHandler"
+      v-for="card in visibleCards"
+      :key="card.card"
+      :disabled="!isTopCard(card)"
+      :draggable="isTopCard(card)"
+      :card="card"
+      :is-selected="isSelected(card)"
+      @dblclick="dblClickHandler(card)"
+      @click="clickHandler(card)"
+      @pointerdown="pointerDownHandler($event, card)"
     />
   </div>
-
 </template>
 <style scoped>
-.card-stack {
-  grid-column: 1 / span 3;
-  grid-row-start: 1;
-}
-
 .card-flop{
   display: grid;
   grid-template-columns: repeat(6, 1fr) var(--grid-gap);
